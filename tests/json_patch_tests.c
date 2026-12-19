@@ -231,6 +231,66 @@ static void cjson_utils_should_pass_json_patch_test_cjson_utils_tests(void)
     TEST_ASSERT_FALSE_MESSAGE(failed, "Some tests failed.");
 }
 
+
+static void cjson_utils_apply_patches_case_sensitive_should_respect_key_case(void)
+{
+    cJSON *doc = NULL;
+    cJSON *patch = NULL;
+    cJSON *expected = NULL;
+
+    /* remove /A must remove "A", not "a" */
+    doc = cJSON_Parse("{\"a\": 1, \"A\": 2}");
+    patch = cJSON_Parse("[{\"op\": \"remove\", \"path\": \"/A\"}]");
+    expected = cJSON_Parse("{\"a\": 1}");
+    TEST_ASSERT_NOT_NULL(doc);
+    TEST_ASSERT_NOT_NULL(patch);
+    TEST_ASSERT_NOT_NULL(expected);
+    TEST_ASSERT_EQUAL_INT(0, cJSONUtils_ApplyPatchesCaseSensitive(doc, patch));
+    TEST_ASSERT_TRUE(cJSON_Compare(doc, expected, true));
+    cJSON_Delete(doc);
+    cJSON_Delete(patch);
+    cJSON_Delete(expected);
+
+    /* replace /A must keep "a" untouched and update "A" */
+    doc = cJSON_Parse("{\"a\": 1, \"A\": 2}");
+    patch = cJSON_Parse("[{\"op\": \"replace\", \"path\": \"/A\", \"value\": 99}]");
+    expected = cJSON_Parse("{\"a\": 1, \"A\": 99}");
+    TEST_ASSERT_NOT_NULL(doc);
+    TEST_ASSERT_NOT_NULL(patch);
+    TEST_ASSERT_NOT_NULL(expected);
+    TEST_ASSERT_EQUAL_INT(0, cJSONUtils_ApplyPatchesCaseSensitive(doc, patch));
+    TEST_ASSERT_TRUE(cJSON_Compare(doc, expected, true));
+    cJSON_Delete(doc);
+    cJSON_Delete(patch);
+    cJSON_Delete(expected);
+
+    /* move from /A to /b must move "A" (2), not "a" (1) */
+    doc = cJSON_Parse("{\"a\": 1, \"A\": 2}");
+    patch = cJSON_Parse("[{\"op\": \"move\", \"from\": \"/A\", \"path\": \"/b\"}]");
+    expected = cJSON_Parse("{\"a\": 1, \"b\": 2}");
+    TEST_ASSERT_NOT_NULL(doc);
+    TEST_ASSERT_NOT_NULL(patch);
+    TEST_ASSERT_NOT_NULL(expected);
+    TEST_ASSERT_EQUAL_INT(0, cJSONUtils_ApplyPatchesCaseSensitive(doc, patch));
+    TEST_ASSERT_TRUE(cJSON_Compare(doc, expected, true));
+    cJSON_Delete(doc);
+    cJSON_Delete(patch);
+    cJSON_Delete(expected);
+
+    /* remove /A when only "a" exists must fail */
+    doc = cJSON_Parse("{\"a\": 1}");
+    patch = cJSON_Parse("[{\"op\": \"remove\", \"path\": \"/A\"}]");
+    expected = cJSON_Parse("{\"a\": 1}");
+    TEST_ASSERT_NOT_NULL(doc);
+    TEST_ASSERT_NOT_NULL(patch);
+    TEST_ASSERT_NOT_NULL(expected);
+    TEST_ASSERT_NOT_EQUAL(0, cJSONUtils_ApplyPatchesCaseSensitive(doc, patch));
+    TEST_ASSERT_TRUE(cJSON_Compare(doc, expected, true));
+    cJSON_Delete(doc);
+    cJSON_Delete(patch);
+    cJSON_Delete(expected);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -238,6 +298,7 @@ int main(void)
     RUN_TEST(cjson_utils_should_pass_json_patch_test_tests);
     RUN_TEST(cjson_utils_should_pass_json_patch_test_spec_tests);
     RUN_TEST(cjson_utils_should_pass_json_patch_test_cjson_utils_tests);
+    RUN_TEST(cjson_utils_apply_patches_case_sensitive_should_respect_key_case);
 
     return UNITY_END();
 }
