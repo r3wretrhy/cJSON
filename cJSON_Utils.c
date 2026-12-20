@@ -632,6 +632,21 @@ static cJSON_bool compare_json(cJSON *a, cJSON *b, const cJSON_bool case_sensiti
                 return true;
             }
 
+        case cJSON_Raw:
+            /* raw text mismatch. */
+            if ((a->valuestring == NULL) || (b->valuestring == NULL))
+            {
+                return false;
+            }
+            if (strcmp(a->valuestring, b->valuestring) != 0)
+            {
+                return false;
+            }
+            else
+            {
+                return true;
+            }
+
         case cJSON_Array:
             for ((void)(a = a->child), b = b->child; (a != NULL) && (b != NULL); (void)(a = a->next), b = b->next)
             {
@@ -1162,6 +1177,13 @@ static void create_patches(cJSON * const patches, const unsigned char * const pa
 
         case cJSON_String:
             if (strcmp(from->valuestring, to->valuestring) != 0)
+            {
+                compose_patch(patches, (const unsigned char*)"replace", path, NULL, to);
+            }
+            return;
+
+        case cJSON_Raw:
+            if ((from->valuestring == NULL) || (to->valuestring == NULL) || (strcmp(from->valuestring, to->valuestring) != 0))
             {
                 compose_patch(patches, (const unsigned char*)"replace", path, NULL, to);
             }
