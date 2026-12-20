@@ -231,6 +231,31 @@ static void cjson_utils_should_pass_json_patch_test_cjson_utils_tests(void)
     TEST_ASSERT_FALSE_MESSAGE(failed, "Some tests failed.");
 }
 
+static void cjson_utils_test_op_should_not_reorder_members(void)
+{
+    const char *doc_json = "{\"z\":1,\"a\":2,\"m\":3}";
+    const char *patch_json = "[{\"op\":\"test\",\"path\":\"\",\"value\":{\"z\":1,\"a\":2,\"m\":3}}]";
+    cJSON *doc = cJSON_Parse(doc_json);
+    cJSON *patch = cJSON_Parse(patch_json);
+    char *doc_after = NULL;
+    char *patch_after = NULL;
+
+    TEST_ASSERT_NOT_NULL(doc);
+    TEST_ASSERT_NOT_NULL(patch);
+
+    TEST_ASSERT_EQUAL_INT(0, cJSONUtils_ApplyPatches(doc, patch));
+
+    doc_after = cJSON_PrintUnformatted(doc);
+    patch_after = cJSON_PrintUnformatted(patch);
+    TEST_ASSERT_EQUAL_STRING(doc_json, doc_after);
+    TEST_ASSERT_EQUAL_STRING(patch_json, patch_after);
+
+    cJSON_free(doc_after);
+    cJSON_free(patch_after);
+    cJSON_Delete(doc);
+    cJSON_Delete(patch);
+}
+
 int main(void)
 {
     UNITY_BEGIN();
@@ -238,6 +263,7 @@ int main(void)
     RUN_TEST(cjson_utils_should_pass_json_patch_test_tests);
     RUN_TEST(cjson_utils_should_pass_json_patch_test_spec_tests);
     RUN_TEST(cjson_utils_should_pass_json_patch_test_cjson_utils_tests);
+    RUN_TEST(cjson_utils_test_op_should_not_reorder_members);
 
     return UNITY_END();
 }
