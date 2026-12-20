@@ -222,6 +222,117 @@ static void merge_patch_should_not_read_freed_memory_when_patch_is_subtree(void)
     cJSON_Delete(result);
 }
 
+static void raw_values_should_compare_and_patch(void)
+{
+    cJSON *doc = NULL;
+    cJSON *patches = NULL;
+    cJSON *patch = NULL;
+    cJSON *from = NULL;
+    cJSON *to = NULL;
+    cJSON *merge = NULL;
+    cJSON *merged = NULL;
+    int status = 0;
+
+    /* "test" is a comparison. Different raw texts must not pass. */
+    doc = cJSON_CreateRaw("1");
+    patches = cJSON_CreateArray();
+    patch = cJSON_CreateObject();
+    TEST_ASSERT_NOT_NULL(doc);
+    TEST_ASSERT_NOT_NULL(patches);
+    TEST_ASSERT_NOT_NULL(patch);
+    TEST_ASSERT_TRUE(cJSON_AddStringToObject(patch, "op", "test"));
+    TEST_ASSERT_TRUE(cJSON_AddStringToObject(patch, "path", ""));
+    TEST_ASSERT_TRUE(cJSON_AddItemToObject(patch, "value", cJSON_CreateRaw("2")));
+    TEST_ASSERT_TRUE(cJSON_AddItemToArray(patches, patch));
+    status = cJSONUtils_ApplyPatches(doc, patches);
+    TEST_ASSERT_TRUE(status != 0);
+    cJSON_Delete(patches);
+
+    patches = cJSON_CreateArray();
+    patch = cJSON_CreateObject();
+    TEST_ASSERT_NOT_NULL(patches);
+    TEST_ASSERT_NOT_NULL(patch);
+    TEST_ASSERT_TRUE(cJSON_AddStringToObject(patch, "op", "test"));
+    TEST_ASSERT_TRUE(cJSON_AddStringToObject(patch, "path", ""));
+    TEST_ASSERT_TRUE(cJSON_AddItemToObject(patch, "value", cJSON_CreateRaw("1")));
+    TEST_ASSERT_TRUE(cJSON_AddItemToArray(patches, patch));
+    status = cJSONUtils_ApplyPatches(doc, patches);
+    TEST_ASSERT_EQUAL_INT(0, status);
+    cJSON_Delete(patches);
+    cJSON_Delete(doc);
+
+    /* A changed raw member needs a replace patch, then the document matches. */
+    from = cJSON_CreateObject();
+    to = cJSON_CreateObject();
+    TEST_ASSERT_NOT_NULL(from);
+    TEST_ASSERT_NOT_NULL(to);
+    TEST_ASSERT_TRUE(cJSON_AddItemToObject(from, "r", cJSON_CreateRaw("{\"x\":1}")));
+    TEST_ASSERT_TRUE(cJSON_AddItemToObject(to, "r", cJSON_CreateRaw("{\"x\":2}")));
+    patches = cJSONUtils_GeneratePatches(from, to);
+    TEST_ASSERT_NOT_NULL(patches);
+    TEST_ASSERT_EQUAL_INT(1, cJSON_GetArraySize(patches));
+    status = cJSONUtils_ApplyPatches(from, patches);
+    TEST_ASSERT_EQUAL_INT(0, status);
+    TEST_ASSERT_TRUE(cJSON_Compare(from, to, true));
+    cJSON_Delete(patches);
+    cJSON_Delete(from);
+    cJSON_Delete(to);
+
+    /* Same raw text in an array is not a diff. */
+    from = cJSON_CreateArray();
+    to = cJSON_CreateArray();
+    TEST_ASSERT_NOT_NULL(from);
+    TEST_ASSERT_NOT_NULL(to);
+    TEST_ASSERT_TRUE(cJSON_AddItemToArray(from, cJSON_CreateRaw("[]")));
+    TEST_ASSERT_TRUE(cJSON_AddItemToArray(from, cJSON_CreateRaw("[]")));
+    TEST_ASSERT_TRUE(cJSON_AddItemToArray(to, cJSON_CreateRaw("[]")));
+    TEST_ASSERT_TRUE(cJSON_AddItemToArray(to, cJSON_CreateRaw("[]")));
+    patches = cJSONUtils_GeneratePatchesCaseSensitive(from, to);
+    TEST_ASSERT_NOT_NULL(patches);
+    TEST_ASSERT_EQUAL_INT(0, cJSON_GetArraySize(patches));
+    cJSON_Delete(patches);
+
+    /* A later array element that changes still needs a patch. */
+    cJSON_DeleteItemFromArray(to, 1);
+    TEST_ASSERT_TRUE(cJSON_AddItemToArray(to, cJSON_CreateRaw("0")));
+    patches = cJSONUtils_GeneratePatches(from, to);
+    TEST_ASSERT_NOT_NULL(patches);
+    TEST_ASSERT_EQUAL_INT(1, cJSON_GetArraySize(patches));
+    status = cJSONUtils_ApplyPatches(from, patches);
+    TEST_ASSERT_EQUAL_INT(0, status);
+    TEST_ASSERT_TRUE(cJSON_Compare(from, to, true));
+    cJSON_Delete(patches);
+    cJSON_Delete(from);
+    cJSON_Delete(to);
+
+    /* Nested merge patches have to carry the raw change too. */
+    from = cJSON_CreateObject();
+    to = cJSON_CreateObject();
+    TEST_ASSERT_NOT_NULL(from);
+    TEST_ASSERT_NOT_NULL(to);
+    TEST_ASSERT_TRUE(cJSON_AddItemToObject(from, "r", cJSON_CreateRaw("true")));
+    TEST_ASSERT_TRUE(cJSON_AddItemToObject(to, "r", cJSON_CreateRaw("false")));
+    merge = cJSONUtils_GenerateMergePatch(from, to);
+    TEST_ASSERT_NOT_NULL(merge);
+    merged = cJSONUtils_MergePatch(from, merge);
+    TEST_ASSERT_NOT_NULL(merged);
+    TEST_ASSERT_TRUE(cJSON_Compare(merged, to, true));
+    cJSON_Delete(merged);
+    cJSON_Delete(to);
+    cJSON_Delete(merge);
+
+    from = cJSON_CreateObject();
+    to = cJSON_CreateObject();
+    TEST_ASSERT_NOT_NULL(from);
+    TEST_ASSERT_NOT_NULL(to);
+    TEST_ASSERT_TRUE(cJSON_AddItemToObject(from, "r", cJSON_CreateRaw("0")));
+    TEST_ASSERT_TRUE(cJSON_AddItemToObject(to, "r", cJSON_CreateRaw("0")));
+    merge = cJSONUtils_GenerateMergePatchCaseSensitive(from, to);
+    TEST_ASSERT_NULL(merge);
+    cJSON_Delete(from);
+    cJSON_Delete(to);
+}
+
 static void generate_merge_tests(void)
 {
     size_t i = 0;
@@ -253,6 +364,7 @@ int main(void)
     RUN_TEST(sort_tests);
     RUN_TEST(merge_tests);
     RUN_TEST(merge_patch_should_not_read_freed_memory_when_patch_is_subtree);
+    RUN_TEST(raw_values_should_compare_and_patch);
     RUN_TEST(generate_merge_tests);
 
     return UNITY_END();
