@@ -2335,7 +2335,7 @@ CJSON_PUBLIC(cJSON_bool) cJSON_InsertItemInArray(cJSON *array, int which, cJSON 
 {
     cJSON *after_inserted = NULL;
 
-    if (which < 0 || newitem == NULL)
+    if (array == NULL || which < 0 || newitem == NULL || array == newitem)
     {
         return false;
     }

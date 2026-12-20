@@ -799,6 +799,23 @@ static void cjson_parse_big_numbers_should_not_report_error(void)
     cJSON_Delete(valid_big_number_json_object2);
 }
 
+
+static void cjson_insert_item_in_array_should_reject_self_insertion(void)
+{
+    cJSON *array = cJSON_CreateArray();
+    cJSON *child = cJSON_CreateNumber(1);
+    TEST_ASSERT_NOT_NULL(array);
+    TEST_ASSERT_NOT_NULL(child);
+    TEST_ASSERT_TRUE(cJSON_AddItemToArray(array, child));
+
+    /* Inserting an array into itself at an existing index must fail */
+    TEST_ASSERT_FALSE(cJSON_InsertItemInArray(array, 0, array));
+    TEST_ASSERT_EQUAL_INT(1, cJSON_GetArraySize(array));
+    TEST_ASSERT_EQUAL_PTR(child, array->child);
+
+    cJSON_Delete(array);
+}
+
 int CJSON_CDECL main(void)
 {
     UNITY_BEGIN();
@@ -833,6 +850,8 @@ int CJSON_CDECL main(void)
     RUN_TEST(cjson_set_valuestring_to_object_should_not_leak_memory);
     RUN_TEST(cjson_set_bool_value_must_not_break_objects);
     RUN_TEST(cjson_parse_big_numbers_should_not_report_error);
+
+    RUN_TEST(cjson_insert_item_in_array_should_reject_self_insertion);
 
     return UNITY_END();
 }
